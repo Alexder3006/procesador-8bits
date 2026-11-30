@@ -349,6 +349,33 @@ svg.dp{width:100%;height:auto;max-height:50vh}
   </div>
 </section>
 
+<!-- 10b CONSOLA DE ENSAMBLADOR -->
+<section class="slide" id="asmSlide">
+  <div class="kicker">09b · Consola de ensamblador</div>
+  <h2>Escribe tu programa y conviértelo a <span class="grad">hexadecimal</span></h2>
+  <div class="emu">
+    <div class="card" style="display:flex;flex-direction:column;gap:8px">
+      <textarea id="asmIn" spellcheck="false" style="width:100%;min-height:clamp(180px,34vh,340px);background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px;font-family:var(--mono);font-size:clamp(12px,1.1vw,15px);resize:vertical">; Ejemplo: 7 + 8, resultado en la dirección 21
+        LOADI 7
+        ADD 20
+        STORE 21
+        HALT
+DATO 20 8</textarea>
+      <div class="controls">
+        <button class="primary" id="asmBtn">Ensamblar ⚙</button>
+        <button id="asmRun">Ejecutar en el simulador ▶</button>
+        <select id="asmEj"><option value="">Ejemplos…</option><option value="suma">Suma 7 + 8</option><option value="mult">Multiplicar 6 × 3 (sumas)</option><option value="cuenta">Cuenta regresiva 5 → 0</option></select>
+      </div>
+      <p class="muted" style="margin:0;font-size:13px">Sintaxis: <span class="mono">LOADI n · LOAD d · STORE d · ADD d · SUB d · JMP d · JZ ±k · HALT</span> · <span class="mono">DATO dir valor</span> · etiquetas <span class="mono">bucle:</span> (JMP bucle / JZ fin) · comentarios con <span class="mono">;</span> · números decimales, <span class="mono">0x1F</span> o <span class="mono">0b101</span>.</p>
+    </div>
+    <div class="card" style="overflow:auto;max-height:62vh">
+      <div class="log" id="asmMsg">Presiona “Ensamblar”.</div>
+      <table class="mono" id="asmOut" style="font-size:clamp(11px,1vw,14px)"></table>
+      <p class="muted" style="font-size:13px;margin:8px 0 0">En CircuitVerse: <b>PROGRAMAR = 1</b> → por cada fila pon <b>DIR</b> y <b>DATO</b> (binario) y presiona <b>ESCRIBIR</b> → <b>PROGRAMAR = 0</b> → <b>RESET</b>.</p>
+    </div>
+  </div>
+</section>
+
 <!-- 11 PRUEBAS -->
 <section class="slide">
   <div class="kicker">10 · Pruebas y resultados</div>
@@ -597,6 +624,90 @@ function stopRun(){if(runT)clearInterval(runT);runT=null;document.getElementById
   document.getElementById('bRun').onclick=()=>{if(runT){stopRun();return}document.getElementById('bRun').textContent='Pausa ❚❚';runT=setInterval(()=>{step();if(M.halted)stopRun()},450)};
   emuReset();
 })();
+
+// ---------- Consola de ensamblador ----------
+const ASM_EJ={
+  suma:`; Ejemplo: 7 + 8, resultado en la dirección 21
+        LOADI 7
+        ADD 20
+        STORE 21
+        HALT
+DATO 20 8`,
+  mult:`; 6 x 3 con sumas sucesivas (resultado en 30)
+        LOADI 0
+        STORE 30      ; R = 0
+bucle:  LOAD 29       ; contador
+        JZ fin
+        LOAD 30
+        ADD 28        ; R = R + 6
+        STORE 30
+        LOAD 29
+        SUB 31
+        STORE 29      ; contador - 1
+        JMP bucle
+fin:    LOAD 30
+        HALT
+DATO 28 6
+DATO 29 3
+DATO 31 1`,
+  cuenta:`; Cuenta regresiva: ACC = 5, 4, 3, 2, 1, 0
+        LOADI 5
+bucle:  JZ fin
+        SUB 31
+        JMP bucle
+fin:    HALT
+DATO 31 1`
+};
+const OPC={LOADI:0,LOAD:1,STORE:2,ADD:3,SUB:4,JMP:5,JZ:6,HALT:7};
+function numero(t){ t=t.trim(); if(/^[-+]?0x[0-9a-f]+$/i.test(t)) return parseInt(t,16)*(t[0]==='-'?-1:1); if(/^[-+]?0b[01]+$/i.test(t)) return parseInt(t.replace(/^[-+]?0b/i,''),2)*(t[0]==='-'?-1:1); if(/^[-+]?\d+$/.test(t)) return parseInt(t,10); return null; }
+function ensamblar(src){
+  const errs=[], lineas=src.split('\n'), etiq={}, inst=[], datos={};
+  // pasada 1: etiquetas y direcciones
+  let dir=0;
+  lineas.forEach((l,i)=>{ let s=l.replace(/;.*/,'').trim(); if(!s) return;
+    const m=s.match(/^([A-Za-z_]\w*):\s*(.*)$/); if(m){ const k=m[1].toUpperCase(); if(etiq[k]!==undefined) errs.push(`Línea ${i+1}: etiqueta "${m[1]}" repetida`); etiq[k]=dir; s=m[2].trim(); if(!s) return; }
+    const p=s.split(/[\s,]+/); const op=p[0].toUpperCase();
+    if(op==='DATO'||op==='.DATO'){ const d=numero(p[1]||''), v=numero(p[2]||''); if(d===null||v===null||p.length!==3) errs.push(`Línea ${i+1}: usa "DATO dirección valor"`); else if(d<0||d>31) errs.push(`Línea ${i+1}: la dirección del dato debe ser 0–31`); else if(v<0||v>255) errs.push(`Línea ${i+1}: el valor del dato debe ser 0–255`); else datos[d]={v,linea:i+1}; return; }
+    if(!(op in OPC)){ errs.push(`Línea ${i+1}: instrucción desconocida "${p[0]}"`); return; }
+    inst.push({op,arg:p[1],extra:p.length>(op==='HALT'?1:2),dir,linea:i+1}); dir++;
+  });
+  if(dir>32) errs.push(`El programa ocupa ${dir} bytes: máximo 32`);
+  // pasada 2: codificar
+  const filas=[];
+  for(const it of inst){ const c=OPC[it.op]; let arg=0, txt=it.op;
+    if(it.op==='HALT'){ if(it.arg!==undefined) errs.push(`Línea ${it.linea}: HALT no lleva operando`); }
+    else { if(it.arg===undefined){ errs.push(`Línea ${it.linea}: ${it.op} necesita un operando`); continue; }
+      if(it.extra) errs.push(`Línea ${it.linea}: sobran operandos`);
+      let v=numero(it.arg); const lab=etiq[it.arg.toUpperCase()];
+      if(v===null && lab===undefined){ errs.push(`Línea ${it.linea}: operando "${it.arg}" no válido`); continue; }
+      if(it.op==='JZ'){ if(v===null) v=lab-it.dir; if(v<-16||v>15){ errs.push(`Línea ${it.linea}: JZ solo salta de −16 a +15 (pediste ${v})`); continue; } arg=v&31; txt=`JZ ${v>=0?'+':''}${v}`+(lab!==undefined&&numero(it.arg)===null?` (→ ${hex2(it.dir+v)})`:''); }
+      else { if(v===null) v=lab; if(it.op==='LOADI'&&(v<0||v>31)){ errs.push(`Línea ${it.linea}: LOADI solo carga 0–31 (para más, usa DATO + LOAD)`); continue; } if(v<0||v>31){ errs.push(`Línea ${it.linea}: la dirección debe ser 0–31`); continue; } arg=v; txt=`${it.op} ${v}`; } }
+    if(datos[it.dir]) errs.push(`Línea ${datos[it.dir].linea}: el DATO en ${it.dir} pisa una instrucción`);
+    filas.push({dir:it.dir,txt,byte:(c<<5)|arg});
+  }
+  for(const d in datos) if(!filas.some(f=>f.dir==d)) filas.push({dir:+d,txt:'(dato) '+datos[d].v,byte:datos[d].v});
+  filas.sort((a,b)=>a.dir-b.dir);
+  return {errs,filas,code:inst.map((_,i)=>(filas.find(f=>f.dir===i)||{byte:0}).byte),datos};
+}
+let ASM=null;
+function asmGo(){
+  ASM=ensamblar(document.getElementById('asmIn').value);
+  const msg=document.getElementById('asmMsg'), out=document.getElementById('asmOut');
+  if(ASM.errs.length){ msg.innerHTML='❌ '+ASM.errs.join('<br>❌ '); msg.classList.remove('done'); out.innerHTML=''; ASM=null; return; }
+  msg.textContent=`✔ ${ASM.code.length} instrucciones y ${Object.keys(ASM.datos).length} datos listos.`; msg.classList.add('done');
+  out.innerHTML='<tr><th>Dir</th><th>Instrucción</th><th>DIR (binario)</th><th>DATO (binario)</th><th>Hex</th></tr>'+
+    ASM.filas.map(f=>`<tr><td>${hex2(f.dir)}</td><td>${f.txt}</td><td>${bin(f.dir,5)}</td><td>${bin(f.byte,8)}</td><td style="color:var(--warn)">${hex2(f.byte)}</td></tr>`).join('');
+}
+document.getElementById('asmBtn').onclick=asmGo;
+document.getElementById('asmEj').onchange=e=>{ if(ASM_EJ[e.target.value]){ document.getElementById('asmIn').value=ASM_EJ[e.target.value]; asmGo(); } e.target.value=''; };
+document.getElementById('asmRun').onclick=()=>{
+  asmGo(); if(!ASM) return;
+  const data={}; for(const d in ASM.datos) data[d]=ASM.datos[d].v;
+  const k='Mi programa (consola)'; PROGRAMS[k]={code:ASM.code,data};
+  const s=document.getElementById('progSel'); if(![...s.options].some(o=>o.value===k)) s.add(new Option(k,k)); s.value=k; emuReset();
+  go(slides.indexOf(document.getElementById('simSlide')));
+};
+asmGo();
 
 go(Math.max(0,(parseInt(location.hash.slice(1),10)||1)-1));
 </script>

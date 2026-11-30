@@ -34,3 +34,7 @@ El programa calcula 1 + 2 + … + N, con N guardado en la dirección 29 (viene c
 2. Elige la dirección y el dato con los interruptores **DIR a programar** y **DATO a programar**.
 3. Mantén presionado **ESCRIBIR**.
 4. Vuelve a poner PROGRAMAR = 0 y mantén presionado **RESET**.
+
+## Consola de ensamblador
+
+En la presentación hay una consola para escribir programas propios (`LOADI 7`, `ADD 20`, etiquetas, `DATO dir valor`). La consola los traduce a binario y hexadecimal, listos para cargarlos con el modo PROGRAMAR, y también los puede ejecutar en el simulador.
