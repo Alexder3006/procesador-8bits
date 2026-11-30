@@ -186,7 +186,7 @@ svg.dp{width:100%;height:auto;max-height:50vh}
     <div class="card"><h3>Pruebas</h3><p>Cada instrucción y luego el programa completo.</p></div>
     <div class="card"><h3>Documentar</h3><p>Evidencias, problemas encontrados y conclusiones.</p></div>
   </div>
-  <div class="card"><p style="margin:0">Cada señal tiene un <b>nombre</b> (túneles de CircuitVerse: <span class="pill">PC</span> <span class="pill">ACC</span> <span class="pill">MemWrite</span> <span class="pill">T2</span>…). Así el circuito se lee como un diagrama de bloques y cada bloque se prueba por separado.</p></div>
+  <div class="card"><p style="margin:0">Diseño <b>modular</b>: 7 <b>subcircuitos</b> independientes (ALU, PC, IR, ACC, memoria, unidad de control y destino de salto), cada uno probado por separado y unidos en el MAIN. Cada señal tiene un <b>nombre</b> (túneles: <span class="pill">PC</span> <span class="pill">ACC</span> <span class="pill">ESC_RAM</span> <span class="pill">EXECUTE</span>…), así el circuito se lee como un diagrama de bloques.</p></div>
 </section>
 
 <!-- 4 FORMATO -->
@@ -236,7 +236,7 @@ svg.dp{width:100%;height:auto;max-height:50vh}
   <div class="card" style="padding:10px">
     <svg class="dp" id="dpStatic" viewBox="0 0 980 420"></svg>
   </div>
-  <p class="muted">Programa y datos comparten la misma memoria de 32 × 8. El <b>MUX DIR</b> decide si la memoria se lee con el PC (buscar la instrucción) o con el operando del IR (leer o escribir un dato).</p>
+  <p class="muted">Cada bloque es un <b>subcircuito</b> de CircuitVerse: <span class="pill">ProgramCounter</span> <span class="pill">memoria</span> <span class="pill">Registro de instrucciones</span> <span class="pill">ControlUnit</span> <span class="pill">ALU</span> <span class="pill">ACC</span> <span class="pill">DestinoSalto</span>, y el <b>MAIN</b> los une. Programa y datos comparten la memoria de 32 × 8 (EEPROM, guarda el programa en el archivo). El <b>MUX DIR</b> elige el PC (buscar la instrucción) o el operando del IR (dato); el <b>modo PROGRAMAR</b> conecta la memoria a interruptores para escribir instrucciones a mano.</p>
 </section>
 
 <!-- 7 CONTROL -->
@@ -244,21 +244,22 @@ svg.dp{width:100%;height:auto;max-height:50vh}
   <div class="kicker">06 · Unidad de control</div>
   <h2>Una máquina de 3 estados gobierna todo</h2>
   <div class="state-anim" id="stateAnim">
-    <div class="card"><h3>T0 · FETCH</h3><p class="mono">IR ← M[PC]<br>PC ← PC + 1</p></div>
+    <div class="card"><h3>T0 · FETCH</h3><p class="mono">IR ← M[PC]</p></div>
     <div class="card"><h3>T1 · DECODE</h3><p>El decodificador 3→8 convierte el opcode en una línea activa (LOADI…HALT).</p></div>
-    <div class="card"><h3>T2 · EXECUTE</h3><p>Se encienden las señales de la instrucción y se escribe el resultado en el siguiente flanco.</p></div>
+    <div class="card"><h3>T2 · EXECUTE</h3><p>Se encienden las señales de la instrucción; en el flanco final se guarda el resultado y el PC pasa a PC+1 (o al destino del salto).</p></div>
   </div>
   <div class="card" style="overflow-x:auto">
   <table class="mono">
     <tr><th>Señal (T2)</th><th>LOADI</th><th>LOAD</th><th>STORE</th><th>ADD</th><th>SUB</th><th>JMP</th><th>JZ</th><th>HALT</th></tr>
-    <tr><td>AccWrite</td><td>1</td><td>1</td><td>0</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
+    <tr><td>CARGAR_ACC/Z</td><td>1</td><td>1</td><td>0</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
+    <tr><td>SEL_MEM</td><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
     <tr><td>Fuente ACC</td><td>IMM</td><td>MEM</td><td>–</td><td>ALU</td><td>ALU</td><td>–</td><td>–</td><td>–</td></tr>
     <tr><td>Sub</td><td>–</td><td>–</td><td>–</td><td>0</td><td>1</td><td>–</td><td>–</td><td>–</td></tr>
-    <tr><td>MemWrite</td><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
-    <tr><td>PCWrite</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td><b style="color:var(--warn)">Z</b></td><td>0</td></tr>
-    <tr><td>Halt</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td></tr>
+    <tr><td>ESC_RAM</td><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+    <tr><td>SALTO</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td><b style="color:var(--warn)">Z</b></td><td>0</td></tr>
+    <tr><td>EN_PC</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td></tr>
   </table></div>
-  <p class="muted">Ejemplos de la lógica real: <span class="mono">AccWrite = T2·(LOADI+LOAD+ADD+SUB)</span> · <span class="mono">PCWrite = T0 + T2·JMP + T2·JZ·Z</span> · <span class="mono">MemWrite = T2·STORE·¬CLK</span></p>
+  <p class="muted">Lógica real de la ControlUnit: <span class="mono">CARGAR = EXEC·(LOADI+LOAD+ADD+SUB)</span> · <span class="mono">SALTO = EXEC·(JMP + JZ·Z)</span> · <span class="mono">EN_PC = EXEC·¬HALT</span> · en el MAIN: <span class="mono">escribir = EXEC·STORE·¬CLK</span>. El destino del salto lo calcula <b>DestinoSalto</b>: JMP → operando, JZ → PC + desplazamiento.</p>
 </section>
 
 <!-- 8 ALU -->
@@ -286,29 +287,30 @@ svg.dp{width:100%;height:auto;max-height:50vh}
 <!-- 9 PROGRAMA -->
 <section class="slide">
   <div class="kicker">08 · Programa de demostración</div>
-  <h2>Suma 5 + 4 + 3 + 2 + 1 usando las 8 instrucciones</h2>
+  <h2>Suma 1 + 2 + … + N, con <span class="grad">N elegido por el usuario</span></h2>
   <div class="grid2">
-    <div class="card" style="overflow-x:auto"><table class="mono" style="font-size:clamp(11px,1.05vw,15px)">
+    <div class="card" style="overflow-x:auto"><table class="mono" style="font-size:clamp(11px,1.0vw,14px)">
       <tr><th>Dir</th><th>Hex</th><th>Ensamblador</th><th>Comentario</th></tr>
-      <tr><td>00</td><td>05</td><td>LOADI 5</td><td>ACC = 5</td></tr>
-      <tr><td>01</td><td>5D</td><td>STORE 29</td><td>N = 5</td></tr>
-      <tr><td>02</td><td>00</td><td>LOADI 0</td><td></td></tr>
-      <tr><td>03</td><td>5E</td><td>STORE 30</td><td>SUM = 0</td></tr>
-      <tr><td>04</td><td>3E</td><td>LOAD 30</td><td>← bucle</td></tr>
+      <tr><td>00</td><td>00</td><td>LOADI 0</td><td>ACC = 0</td></tr>
+      <tr><td>01</td><td>5E</td><td>STORE 30</td><td>SUM = 0</td></tr>
+      <tr><td>02</td><td>3D</td><td>LOAD 29</td><td>← bucle: ACC = N</td></tr>
+      <tr><td>03</td><td>C8</td><td>JZ +8</td><td>¿N = 0? → 03+8 = 0B</td></tr>
+      <tr><td>04</td><td>3E</td><td>LOAD 30</td><td></td></tr>
       <tr><td>05</td><td>7D</td><td>ADD 29</td><td>SUM + N</td></tr>
       <tr><td>06</td><td>5E</td><td>STORE 30</td><td></td></tr>
       <tr><td>07</td><td>3D</td><td>LOAD 29</td><td></td></tr>
       <tr><td>08</td><td>9F</td><td>SUB 31</td><td>N − 1</td></tr>
       <tr><td>09</td><td>5D</td><td>STORE 29</td><td></td></tr>
-      <tr><td>0A</td><td>C1</td><td>JZ +1</td><td>¿N = 0? → 0C</td></tr>
-      <tr><td>0B</td><td>A4</td><td>JMP 4</td><td>repetir</td></tr>
-      <tr><td>0C</td><td>3E</td><td>LOAD 30</td><td>mostrar SUM</td></tr>
-      <tr><td>0D</td><td>E0</td><td>HALT</td><td></td></tr>
+      <tr><td>0A</td><td>A2</td><td>JMP 2</td><td>repetir</td></tr>
+      <tr><td>0B</td><td>3E</td><td>LOAD 30</td><td>mostrar SUM</td></tr>
+      <tr><td>0C</td><td>E0</td><td>HALT</td><td></td></tr>
+      <tr><td>1D</td><td>05</td><td>(dato N)</td><td>se cambia en modo PROGRAMAR</td></tr>
       <tr><td>1F</td><td>01</td><td>(dato)</td><td>constante 1</td></tr>
     </table></div>
-    <div class="card"><h3>Resultado esperado</h3>
-      <ul class="check"><li><b>ACC = 0Fh</b> (15)</li><li>M[30] (SUM) = 0Fh</li><li>M[29] (N) = 00h</li><li>PC = 0Eh, procesador detenido</li></ul>
-      <h3 style="margin-top:14px">Traza del bucle</h3>
+    <div class="card"><h3>Modo PROGRAMAR</h3>
+      <p>Con el interruptor <b>PROGRAMAR = 1</b> el procesador se pausa y la memoria pasa a los interruptores <b>DIR</b> y <b>DATO</b>: con el botón <b>ESCRIBIR</b> se guarda cualquier byte. Así se cambia N (dirección 29) o se carga un programa nuevo. Luego PROGRAMAR = 0 y <b>RESET</b>.</p>
+      <ul class="check"><li>N = 5 → <b>ACC = 0Fh</b> (15)</li><li>N = 10 → <b>37h</b> (55)</li><li>N = 0 → 00h (JZ sale de inmediato)</li></ul>
+      <h3 style="margin-top:14px">Traza con N = 5</h3>
       <table class="mono"><tr><th>Vuelta</th><th>SUM</th><th>N</th><th>JZ</th></tr>
         <tr><td>1</td><td>5</td><td>4</td><td>no</td></tr><tr><td>2</td><td>9</td><td>3</td><td>no</td></tr>
         <tr><td>3</td><td>12</td><td>2</td><td>no</td></tr><tr><td>4</td><td>14</td><td>1</td><td>no</td></tr>
@@ -329,6 +331,7 @@ svg.dp{width:100%;height:auto;max-height:50vh}
     <div style="display:flex;flex-direction:column;gap:10px">
       <div class="controls">
         <select id="progSel"></select>
+        <label class="mono" style="display:flex;align-items:center;gap:6px">N =<input id="nIn" type="number" value="5" min="0" max="31" style="width:64px;background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px"></label>
         <button class="primary" id="bStep">Paso ▸</button>
         <button id="bRun">Ejecutar ▶</button>
         <button id="bReset">Reset ↺</button>
@@ -358,12 +361,13 @@ svg.dp{width:100%;height:auto;max-height:50vh}
     <div class="card"><h3>Programa completo</h3>
       <p>Resultado esperado vs. obtenido en CircuitVerse:</p>
       <table class="mono"><tr><th></th><th>Esperado</th><th>Obtenido</th></tr>
-        <tr><td>ACC</td><td>0F</td><td style="color:var(--ok)">0F ✔</td></tr>
+        <tr><td>ACC (N=5)</td><td>0F</td><td style="color:var(--ok)">0F ✔</td></tr>
         <tr><td>M[30]</td><td>0F</td><td style="color:var(--ok)">0F ✔</td></tr>
         <tr><td>M[29]</td><td>00</td><td style="color:var(--ok)">00 ✔</td></tr>
-        <tr><td>PC</td><td>0E</td><td style="color:var(--ok)">0E ✔</td></tr></table></div>
+        <tr><td>PC</td><td>0C</td><td style="color:var(--ok)">0C ✔</td></tr></table>
+      <p class="muted" style="margin:6px 0 0">Modo PROGRAMAR: se escribió N = 10 en la dirección 29 y, tras RESET, el programa volvió a correr.</p></div>
   </div>
-  <p class="muted">El archivo <span class="mono">Procesador8bits.cv</span> se exportó, se volvió a importar en una sesión limpia y repitió el mismo resultado: el proyecto es <b>reproducible</b>.</p>
+  <p class="muted">El archivo <span class="mono">procesador 8 bits.cv</span> se exportó, se volvió a importar en una sesión limpia y repitió el mismo resultado: el proyecto es <b>reproducible</b>.</p>
 </section>
 
 <!-- 12 CASOS ANORMALES -->
@@ -372,7 +376,7 @@ svg.dp{width:100%;height:auto;max-height:50vh}
   <h2>Lo que puede salir mal (y por qué)</h2>
   <div class="grid2">
     <div class="card"><ul class="warnl">
-      <li><b>Desbordamiento:</b> 200 + 100 da 44 (2Ch). El sumador es de 8 bits y no hay bandera de acarreo.</li>
+      <li><b>Desbordamiento:</b> 200 + 100 da 44 (2Ch). El sumador es de 8 bits y no hay bandera de acarreo. Con la entrada, <b>N ≥ 23</b> desborda: 1+…+23 = 276 &gt; 255.</li>
       <li><b>Resta negativa:</b> 3 − 5 = FEh. Es −2 en complemento a 2, pero sin bandera de signo el programa no lo distingue de 254.</li>
       <li><b>Programa que se sobrescribe:</b> por ser Von Neumann, <span class="mono">STORE 4</span> destruiría la instrucción del bucle.</li></ul></div>
     <div class="card"><ul class="warnl">
@@ -388,9 +392,9 @@ svg.dp{width:100%;height:auto;max-height:50vh}
   <div class="kicker">12 · Problemas encontrados</div>
   <h2>Lo que tuvimos que investigar</h2>
   <div class="grid3">
-    <div class="card"><h3>“Contention Error”</h3><p>Usamos divisores de bits (splitters) al revés para juntar señales. CircuitVerse los trata como <b>bidireccionales</b>: dos salidas peleaban por el mismo cable y el simulador detenía el reloj.</p><p class="muted">Solución: multiplexores en cascada y una máscara AND <span class="mono">00011111</span> para el inmediato.</p></div>
-    <div class="card"><h3>Al reabrir el archivo</h3><p>Algunos cables pasaban por encima de otros pines. Al importar, CircuitVerse los <b>fusionaba</b> y conectaba salidas del decodificador entre sí.</p><p class="muted">Solución: reubicar etiquetas y verificar que ningún cable cruce un nodo ajeno.</p></div>
-    <div class="card"><h3>Escribir en memoria</h3><p>La RAM escribe por <b>nivel</b>, no por flanco. Un pulso residual al cambiar de estado podía escribir en la dirección equivocada.</p><p class="muted">Solución: <span class="mono">MemWrite = T2·STORE·¬CLK</span> (solo en la segunda mitad del ciclo).</p></div>
+    <div class="card"><h3>“Contention Error”</h3><p>En la unidad de control algunos cables pasaban sobre otros puntos; al reabrir el archivo CircuitVerse los <b>fusionaba</b> y la salida de ADD quedaba unida a la de LOADI. El simulador detenía el reloj.</p><p class="muted">Solución: recablear la ControlUnit con la misma lógica y etiquetas con nombre, verificando que ningún cable cruce un nodo ajeno.</p></div>
+    <div class="card"><h3>El programa se borraba</h3><p>La memoria era <b>RAM</b>: al abrir el archivo quedaba vacía y no había forma de cargar instrucciones.</p><p class="muted">Solución: EEPROM (guarda su contenido en el archivo) + <b>modo PROGRAMAR</b> con interruptores DIR/DATO y botón ESCRIBIR.</p></div>
+    <div class="card"><h3>Detalles de control</h3><p>LOAD no elegía la dirección del operando, Z se calculaba con la ALU (mal en LOAD/LOADI) y STORE escribía por <b>nivel</b> todo el estado EXECUTE.</p><p class="muted">Solución: LOAD en <span class="mono">SEL_MEM</span>, Z del valor que entra al ACC (NOR) y <span class="mono">escribir = …·¬CLK</span>.</p></div>
   </div>
 </section>
 
@@ -416,7 +420,7 @@ svg.dp{width:100%;height:auto;max-height:50vh}
 <section class="slide" style="align-items:center;text-align:center">
   <div class="kicker">Gracias</div>
   <h1>¿Preguntas?</h1>
-  <p class="muted">El circuito completo está en <span class="mono">Procesador8bits.cv</span>. Ábrelo en CircuitVerse → Project → Import File.</p>
+  <p class="muted">El circuito completo está en <span class="mono">procesador 8 bits.cv</span>. Ábrelo en CircuitVerse → Project → Import File.</p>
   <div class="title-chip" style="justify-content:center"><div class="chip">Jhonnatan Alcivar</div><div class="chip">Alexis Camargo</div></div>
 </section>
 
@@ -526,41 +530,45 @@ function light(svg,{b=[],w=[]}){
 
 // ---------- Emulador ----------
 const PROGRAMS={
-  'Demo: suma 5+4+3+2+1':{code:[0x05,0x5D,0x00,0x5E,0x3E,0x7D,0x5E,0x3D,0x9F,0x5D,0xC1,0xA4,0x3E,0xE0],data:{31:1}},
+  'Demo: suma 1+2+…+N':{code:[0x00,0x5E,0x3D,0xC8,0x3E,0x7D,0x5E,0x3D,0x9F,0x5D,0xA2,0x3E,0xE0],data:{31:1},usaN:true},
   'Prueba: resta negativa (3−5)':{code:[0x03,0x9F,0x5E,0xE0],data:{31:5}},
-  'Prueba: JZ hacia atrás':{code:[0x01,0x9F,0xDE,0xE0],data:{31:1}},
+  'Prueba: JZ hacia atrás':{code:[0x01,0x9F,0xDF,0xE0],data:{31:1}},
 };
 const M={};
 function emuReset(){
   const p=PROGRAMS[document.getElementById('progSel').value];
   M.mem=new Array(32).fill(0);p.code.forEach((v,i)=>M.mem[i]=v);for(const k in p.data)M.mem[k]=p.data[k];
+  M.N=Math.max(0,Math.min(255,parseInt(document.getElementById('nIn').value||0,10)))&255;
+  if(p.usaN) M.mem[29]=M.N; // N se escribe en la dirección 29 (en el circuito: modo PROGRAMAR)
   M.pc=0;M.ir=0;M.acc=0;M.state=0;M.halted=false;M.addr=null;M.wr=null;M.sig=[];
   stopRun();render({b:[],w:[]},'Listo. Presiona “Paso” para avanzar un estado del reloj.');
 }
+const rd=a=>M.mem[a];
 function dis(b){const op=b>>5,arg=b&31;const o=OPS[op];if(op===7)return o;if(op===6){const off=arg>15?arg-32:arg;return o+' '+(off>=0?'+':'')+off}return o+' '+arg}
 function step(){
   if(M.halted)return;
   const op=M.ir>>5,arg=M.ir&31;let act={b:[],w:[]},msg='';M.addr=null;M.wr=null;M.sig=[];
   if(M.state===0){
-    M.addr=M.pc;M.ir=M.mem[M.pc];const old=M.pc;M.pc=(M.pc+1)&31;
-    act={b:['PC','ADDMUX','MEM','IR'],w:['pc_addr','addr_mem','mem_ir','pc_loop']};M.sig=['IRWrite','PCWrite'];
-    msg=`T0 FETCH · IR ← M[${hex2(old)}] = ${hex2(M.ir)} · PC ← ${hex2(M.pc)}`;
+    M.addr=M.pc;M.ir=rd(M.pc);
+    act={b:['PC','ADDMUX','MEM','IR'],w:['pc_addr','addr_mem','mem_ir']};M.sig=['CARGAR_IR'];
+    msg=`FETCH · IR ← M[${hex2(M.pc)}] = ${hex2(M.ir)}`;
   }else if(M.state===1){
     act={b:['IR','CTRL'],w:['ir_ctrl']};
-    msg=`T1 DECODE · opcode ${bin(op,3)} → ${OPS[op]} · instrucción: ${dis(M.ir)}`;
+    msg=`DECODE · opcode ${bin(op,3)} → ${OPS[op]} · instrucción: ${dis(M.ir)}`;
   }else{
-    const o=OPS[op];
-    if(o==='LOADI'){M.acc=arg;act={b:['IR','ACCMUX','ACC','CTRL'],w:['ir_accmux','accmux_acc','c_acc']};M.sig=['AccWrite','Src=IMM'];msg=`ACC ← ${arg}`}
-    if(o==='LOAD'){M.addr=arg;M.acc=M.mem[arg];act={b:['ADDMUX','MEM','ACCMUX','ACC','CTRL'],w:['ir_addr','addr_mem','mem_accmux','accmux_acc','c_acc']};M.sig=['AccWrite','Src=MEM'];msg=`ACC ← M[${hex2(arg)}] = ${hex2(M.acc)}`}
-    if(o==='STORE'){M.addr=arg;M.mem[arg]=M.acc;M.wr=arg;act={b:['ADDMUX','MEM','ACC','CTRL'],w:['ir_addr','addr_mem','acc_mem','c_mem']};M.sig=['MemWrite'];msg=`M[${hex2(arg)}] ← ACC = ${hex2(M.acc)}`}
-    if(o==='ADD'||o==='SUB'){M.addr=arg;const b=M.mem[arg];const r=o==='ADD'?(M.acc+b)&255:(M.acc+(~b&255)+1)&255;msg=`ACC ← ${hex2(M.acc)} ${o==='ADD'?'+':'−'} ${hex2(b)} = ${hex2(r)}`;M.acc=r;
-      act={b:['ADDMUX','MEM','ALU','ACCMUX','ACC','CTRL'],w:['ir_addr','addr_mem','mem_alu','acc_alu','alu_accmux','accmux_acc','c_acc']};M.sig=['AccWrite','Src=ALU',o==='SUB'?'Sub=1':'Sub=0']}
-    if(o==='JMP'){M.pc=arg;act={b:['IR','PC','CTRL'],w:['ir_pc','c_pc']};M.sig=['PCWrite','PCSrc=ARG'];msg=`PC ← ${hex2(arg)}`}
+    const o=OPS[op]; let salto=null; // en EXECUTE el PC avanza al final: PC+1, o el destino del salto
+    if(o==='LOADI'){M.acc=arg;act={b:['IR','ACCMUX','ACC','CTRL'],w:['ir_accmux','accmux_acc','c_acc']};M.sig=['CARGAR_ACC','LOADI'];msg=`ACC ← ${arg}`}
+    if(o==='LOAD'){M.addr=arg;M.acc=rd(arg);act={b:['ADDMUX','MEM','ACCMUX','ACC','CTRL'],w:['ir_addr','addr_mem','mem_accmux','accmux_acc','c_acc']};M.sig=['CARGAR_ACC','SEL_MEM','LOAD'];msg=`ACC ← M[${hex2(arg)}] = ${hex2(M.acc)}`}
+    if(o==='STORE'){M.addr=arg;M.mem[arg]=M.acc;M.wr=arg;act={b:['ADDMUX','MEM','ACC','CTRL'],w:['ir_addr','addr_mem','acc_mem','c_mem']};M.sig=['ESC_RAM','SEL_MEM'];msg=`M[${hex2(arg)}] ← ACC = ${hex2(M.acc)}`}
+    if(o==='ADD'||o==='SUB'){M.addr=arg;const b=rd(arg);const r=o==='ADD'?(M.acc+b)&255:(M.acc+(~b&255)+1)&255;msg=`ACC ← ${hex2(M.acc)} ${o==='ADD'?'+':'−'} ${hex2(b)} = ${hex2(r)}`;M.acc=r;
+      act={b:['ADDMUX','MEM','ALU','ACCMUX','ACC','CTRL'],w:['ir_addr','addr_mem','mem_alu','acc_alu','alu_accmux','accmux_acc','c_acc']};M.sig=['CARGAR_ACC','SEL_MEM',o==='SUB'?'SUB':'ADD']}
+    if(o==='JMP'){salto=arg;act={b:['IR','PC','CTRL'],w:['ir_pc','c_pc']};M.sig=['SALTO'];msg=`PC ← ${hex2(arg)}`}
     if(o==='JZ'){const z=M.acc===0;const off=arg>15?arg-32:arg;
-      if(z){const t=(M.pc+arg)&31;msg=`Z=1 → salta: PC ← ${hex2(M.pc)} ${off>=0?'+':'−'} ${Math.abs(off)} = ${hex2(t)}`;M.pc=t;M.sig=['PCWrite','PCSrc=PC+off'];act={b:['Z','CTRL','PC'],w:['c_z','c_pc']}}
-      else{msg='Z=0 → no salta, sigue en '+hex2(M.pc);act={b:['Z','CTRL'],w:['c_z']}}}
-    if(o==='HALT'){M.halted=true;act={b:['CTRL'],w:[]};M.sig=['Halt'];msg='HALT · el reloj se detiene ✔'}
-    msg='T2 EXECUTE · '+msg;
+      if(z){salto=(M.pc+arg)&31;msg=`Z=1 → salta: PC ← ${hex2(M.pc)} ${off>=0?'+':'−'} ${Math.abs(off)} = ${hex2(salto)}`;M.sig=['SALTO'];act={b:['Z','CTRL','PC'],w:['c_z','c_pc']}}
+      else{msg='Z=0 → no salta, sigue en '+hex2((M.pc+1)&31);act={b:['Z','CTRL'],w:['c_z']}}}
+    if(o==='HALT'){M.halted=true;act={b:['CTRL'],w:[]};M.sig=['HALT'];msg='HALT · el procesador se detiene ✔'}
+    if(!M.halted){ M.pc = salto!==null ? salto : (M.pc+1)&31; if(!M.sig.includes('HALT')) M.sig.push('EN_PC'); }
+    msg='EXECUTE · '+msg;
   }
   M.state=M.halted?2:(M.state+1)%3;
   render(act,msg,true);
@@ -570,20 +578,20 @@ function render(act,msg,flash){
   const set=(id,v)=>{const e=document.getElementById(id);const sp=e.querySelector('span');if(sp.textContent!==v&&flash){e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash')}sp.textContent=v};
   set('rPC',hex2(M.pc));set('rIR',hex2(M.ir));set('rACC',hex2(M.acc));set('rZ',M.acc===0?'1':'0');
   svg.querySelector('[data-v=PC]').textContent=hex2(M.pc);svg.querySelector('[data-v=IR]').textContent=hex2(M.ir)+'  '+dis(M.ir);
-  svg.querySelector('[data-v=ACC]').textContent=hex2(M.acc);svg.querySelector('[data-v=MEM]').textContent=M.addr===null?'':'['+hex2(M.addr)+'] = '+hex2(M.mem[M.addr]);
+  svg.querySelector('[data-v=ACC]').textContent=hex2(M.acc);svg.querySelector('[data-v=MEM]').textContent=M.addr===null?'':'['+hex2(M.addr)+'] = '+hex2(rd(M.addr))+(M.addr===29?' (N)':'');
   svg.querySelector('[data-v=ADDMUX]').textContent=M.addr===null?'':hex2(M.addr);svg.querySelector('[data-v=CTRL]').textContent=OPS[M.ir>>5];
   svg.querySelector('[data-v=ALU]').textContent='';svg.querySelector('[data-v=ACCMUX]').textContent='';
   ['sT0','sT1','sT2'].forEach((id,i)=>document.getElementById(id).classList.toggle('on',!M.halted&&act.b.length&&i===(M.state+2)%3));
-  const all=['IRWrite','PCWrite','AccWrite','MemWrite','Sub=1','Halt'];
+  const all=['CARGAR_IR','EN_PC','CARGAR_ACC','SEL_MEM','ESC_RAM','SALTO','HALT'];
   document.getElementById('sigs').innerHTML=[...new Set([...all,...M.sig])].map(s=>`<span class="${M.sig.includes(s)?'on':''}">${s}</span>`).join('');
-  document.getElementById('mem').innerHTML=M.mem.map((v,i)=>`<div class="cell${i===M.pc?' pc':''}${i===M.addr?' addr':''}${i===M.wr?' wr':''}"><i>${hex2(i)}</i>${hex2(v)}</div>`).join('');
+  document.getElementById('mem').innerHTML=M.mem.map((v,i)=>`<div class="cell${i===M.pc?' pc':''}${i===M.addr?' addr':''}${i===M.wr?' wr':''}"${i===29?' style="border-style:dashed"':''}><i>${i===29?'N':hex2(i)}</i>${hex2(v)}</div>`).join('');
   const log=document.getElementById('emuLog');log.textContent=msg;log.classList.toggle('done',M.halted);
 }
 let runT=null;
 function stopRun(){if(runT)clearInterval(runT);runT=null;document.getElementById('bRun').textContent='Ejecutar ▶'}
 (function(){
   const s=document.getElementById('progSel');Object.keys(PROGRAMS).forEach(k=>s.add(new Option(k,k)));
-  s.onchange=emuReset;
+  s.onchange=emuReset; document.getElementById('nIn').oninput=emuReset;
   document.getElementById('bStep').onclick=()=>{stopRun();step()};
   document.getElementById('bReset').onclick=emuReset;
   document.getElementById('bRun').onclick=()=>{if(runT){stopRun();return}document.getElementById('bRun').textContent='Pausa ❚❚';runT=setInterval(()=>{step();if(M.halted)stopRun()},450)};

@@ -4,14 +4,14 @@ Proyecto final de **Organización de Computadores** (USFQ).
 Integrantes: Jhonnatan Alcivar · Alexis Camargo.
 
 - **Presentación interactiva:** `index.html`, publicada con GitHub Pages. Incluye un simulador del procesador paso a paso.
-- **Circuito:** `Procesador8bits.cv`. Se abre en [CircuitVerse](https://circuitverse.org/simulator) desde *Project → Import File*.
+- **Circuito:** `procesador 8 bits.cv`. Se abre en [CircuitVerse](https://circuitverse.org/simulator) desde *Project → Import File*.
 
-## Resumen del diseño
+## Diseño
 
 - Instrucciones de 8 bits: 3 bits de opcode y 5 bits de operando.
-- Memoria Von Neumann de 32 × 8 bits.
-- Registros PC, IR y ACC, más la bandera Z.
-- Unidad de control con 3 estados: FETCH, DECODE y EXECUTE.
+- Memoria Von Neumann de 32 × 8 bits (EEPROM).
+- Ciclo FETCH → DECODE → EXECUTE.
+- El circuito está dividido en **7 subcircuitos**: ALU, ProgramCounter, Registro de instrucciones, ACC (con la bandera Z), memoria, ControlUnit y DestinoSalto. El **MAIN** los conecta mediante túneles con nombre.
 
 | Opcode | Instrucción | Modo |
 |--|--|--|
@@ -21,18 +21,16 @@ Integrantes: Jhonnatan Alcivar · Alexis Camargo.
 | 011 | ADD d | Directo |
 | 100 | SUB d | Directo |
 | 101 | JMP d | Directo |
-| 110 | JZ off | Relativo |
+| 110 | JZ off | Relativo (a la dirección del propio JZ) |
 | 111 | HALT | Implícito |
 
 ## Programa de demostración
 
-La memoria ya viene cargada con un programa que suma 5+4+3+2+1. Al terminar quedan **ACC = 0Fh**, M[30] = 0Fh, M[29] = 00h y PC = 0Eh, con el reloj detenido.
+El programa calcula 1 + 2 + … + N, con N guardado en la dirección 29 (viene con N = 5). Al terminar quedan **ACC = 0Fh**, PC = 0Ch y HALTED = 1.
 
-## Cómo usar el circuito
+## Modo PROGRAMAR (insertar instrucciones)
 
-1. Importa `Procesador8bits.cv` en CircuitVerse.
-2. El reloj arranca solo. Puedes cambiar la velocidad en *Clock Time (ms)*, en el panel de propiedades.
-3. Mira las salidas a la derecha: PC, IR, ACC, Z, STATE y HALTED.
-4. Para repetir la ejecución, mantén presionado el botón **RESET** (primera columna) un segundo. Esto pone en 0 el PC, el IR, el ACC, el estado y HALTED, y el programa vuelve a empezar.
-
-El circuito está ordenado en 6 columnas: reloj y estados · PC · memoria, IR y decodificador · ALU · ACC y Z · pantallas. Las señales se conectan con túneles que llevan el mismo nombre.
+1. Pon **PROGRAMAR** = 1. El procesador queda en pausa.
+2. Elige la dirección y el dato con los interruptores **DIR a programar** y **DATO a programar**.
+3. Mantén presionado **ESCRIBIR**.
+4. Vuelve a poner PROGRAMAR = 0 y mantén presionado **RESET**.
