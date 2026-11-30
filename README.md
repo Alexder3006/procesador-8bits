@@ -33,4 +33,6 @@ La memoria ya viene cargada con un programa que suma 5+4+3+2+1. Al terminar qued
 1. Importa `Procesador8bits.cv` en CircuitVerse.
 2. El reloj arranca solo. Puedes cambiar la velocidad en *Clock Time (ms)*, en el panel de propiedades.
 3. Mira las salidas a la derecha: PC, IR, ACC, Z, STATE y HALTED.
-4. Para repetir la ejecución, presiona el botón **RESET**.
+4. Para repetir la ejecución, mantén presionado el botón **RESET** (primera columna) un segundo. Esto pone en 0 el PC, el IR, el ACC, el estado y HALTED, y el programa vuelve a empezar.
+
+El circuito está ordenado en 6 columnas: reloj y estados · PC · memoria, IR y decodificador · ALU · ACC y Z · pantallas. Las señales se conectan con túneles que llevan el mismo nombre.
