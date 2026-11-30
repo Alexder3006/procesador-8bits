@@ -91,6 +91,17 @@ svg.dp{width:100%;height:auto;max-height:50vh}
 .ctl.on{stroke:var(--accent2);animation:flow .6s linear infinite}
 
 /* emulador */
+.evgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.evgrid figure{margin:0;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:8px;cursor:zoom-in;transition:transform .2s,border-color .2s}
+.evgrid figure:hover{transform:translateY(-3px);border-color:var(--ok)}
+.evgrid .th{height:clamp(110px,24vh,240px);overflow:hidden;border-radius:8px;background:#fff}
+.evgrid img{width:210%;margin-left:-108%;margin-top:-9%;display:block}
+.evgrid figcaption{font-size:clamp(11px,.95vw,14px);margin-top:6px;line-height:1.3}
+.evbox{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:zoom-out;padding:16px}
+.evbox[hidden]{display:none}
+.evbox img{max-width:96vw;max-height:88vh;border-radius:8px;background:#fff}
+.evbox p{color:#fff;margin:8px 0 0}
+@media (max-width:820px){.evgrid{grid-template-columns:repeat(2,1fr)}}
 .emu{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start}
 .regs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .reg{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;text-align:center}
@@ -396,6 +407,23 @@ DATO 20 8</textarea>
   </div>
   <p class="muted">El archivo <span class="mono">procesador 8 bits.cv</span> se exportó, se volvió a importar en una sesión limpia y repitió el mismo resultado: el proyecto es <b>reproducible</b>.</p>
 </section>
+
+<!-- 11b EVIDENCIAS -->
+<section class="slide" id="evSlide">
+  <div class="kicker">10b · Evidencias en CircuitVerse</div>
+  <h2>Capturas de las pruebas <span class="muted" style="font-size:.5em;font-weight:400">(clic para ampliar)</span></h2>
+  <div class="evgrid">
+    <figure data-src="evidencias/prueba2_N5_resultado_0F.png"><div class="th"><img src="evidencias/prueba2_N5_resultado_0F.png" alt="Prueba con N igual a 5" loading="lazy"></div><figcaption><b>N = 5</b><br>ACC = 0F · PC = 0C ✔</figcaption></figure>
+    <figure data-src="evidencias/prueba3b_N10_resultado_37.png"><div class="th"><img src="evidencias/prueba3b_N10_resultado_37.png" alt="Modo PROGRAMAR con N igual a 10" loading="lazy"></div><figcaption><b>PROGRAMAR N = 10</b><br>ACC = 37h (55) ✔</figcaption></figure>
+    <figure data-src="evidencias/prueba4b_durante_reset.png"><div class="th"><img src="evidencias/prueba4b_durante_reset.png" alt="RESET presionado" loading="lazy"></div><figcaption><b>RESET</b><br>PC = 0 · ACC = 0 ✔</figcaption></figure>
+    <figure data-src="evidencias/prueba5_pausa_PROGRAMAR.png"><div class="th"><img src="evidencias/prueba5_pausa_PROGRAMAR.png" alt="Pausa con PROGRAMAR" loading="lazy"></div><figcaption><b>PROGRAMAR = 1</b><br>procesador en pausa ✔</figcaption></figure>
+    <figure data-src="evidencias/prueba5_estado_FETCH.png"><div class="th"><img src="evidencias/prueba5_estado_FETCH.png" alt="Estado FETCH" loading="lazy"></div><figcaption><b>FETCH</b><br>se lee la instrucción</figcaption></figure>
+    <figure data-src="evidencias/prueba5_estado_DECODE.png"><div class="th"><img src="evidencias/prueba5_estado_DECODE.png" alt="Estado DECODE" loading="lazy"></div><figcaption><b>DECODE</b><br>IR = C8 (JZ +8)</figcaption></figure>
+    <figure data-src="evidencias/prueba6_desbordamiento_N23.png"><div class="th"><img src="evidencias/prueba6_desbordamiento_N23.png" alt="Desbordamiento con N igual a 23" loading="lazy"></div><figcaption><b>N = 23 (anormal)</b><br>276 → 14h: desborda</figcaption></figure>
+    <figure data-src="evidencias/prueba7b_resultado_0F.png"><div class="th"><img src="evidencias/prueba7b_resultado_0F.png" alt="Programa propio 7 más 8" loading="lazy"></div><figcaption><b>Programa propio 7 + 8</b><br>07 74 55 E0 → 0F ✔</figcaption></figure>
+  </div>
+</section>
+<div id="evBox" class="evbox" hidden><img alt=""><p></p></div>
 
 <!-- 12 CASOS ANORMALES -->
 <section class="slide">
@@ -708,6 +736,12 @@ document.getElementById('asmRun').onclick=()=>{
   go(slides.indexOf(document.getElementById('simSlide')));
 };
 asmGo();
+
+// ---------- Evidencias: ampliar captura ----------
+const evBox=document.getElementById('evBox');
+document.querySelectorAll('.evgrid figure').forEach(f=>f.onclick=()=>{ evBox.querySelector('img').src=f.dataset.src; evBox.querySelector('p').innerHTML=f.querySelector('figcaption').innerHTML.replace('<br>',' · '); evBox.hidden=false; });
+evBox.onclick=()=>{ evBox.hidden=true; };
+document.addEventListener('keydown',e=>{ if(!evBox.hidden && e.key==='Escape'){ evBox.hidden=true; e.stopImmediatePropagation(); } },true);
 
 go(Math.max(0,(parseInt(location.hash.slice(1),10)||1)-1));
 </script>
