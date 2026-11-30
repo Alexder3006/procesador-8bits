@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Procesador de 8 bits</title>
+<meta name="description" content="Diseño y simulación de un procesador didáctico de 8 bits en CircuitVerse — Organización de Computadores, USFQ.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b1020; --bg2:#121a33; --panel:#16213f; --line:#2a3a66;
+  --text:#e8ecff; --muted:#9aa7d6; --accent:#38e1ff; --accent2:#a78bfa;
+  --ok:#34d399; --warn:#fbbf24; --bad:#f87171;
+  --op:#f472b6; --arg:#38e1ff;
+  --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+  --sans:'Space Grotesk',system-ui,Segoe UI,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--sans)}
+body{overflow:hidden}
+html,body{overflow-x:hidden}
+#bgfx{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5}
+.deck{position:relative;z-index:1;height:100%}
+.slide{position:absolute;inset:0;padding:clamp(16px,4vw,56px) clamp(16px,6vw,96px) 80px;display:flex;flex-direction:column;justify-content:center;gap:18px;
+  opacity:0;transform:translateX(60px) scale(.98);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.8,.2,1);pointer-events:none;overflow-y:auto}
+.slide.active{opacity:1;transform:none;pointer-events:auto}
+.slide.prev{transform:translateX(-60px) scale(.98)}
+.slide > *{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}
+.slide.active > *{opacity:1;transform:none}
+.slide.active > *:nth-child(2){transition-delay:.12s}.slide.active > *:nth-child(3){transition-delay:.24s}
+.slide.active > *:nth-child(4){transition-delay:.36s}.slide.active > *:nth-child(5){transition-delay:.48s}
+.slide.active > *:nth-child(6){transition-delay:.6s}
+h1{font-size:clamp(34px,6vw,76px);line-height:1.02;margin:0;letter-spacing:-.02em}
+h2{font-size:clamp(26px,3.6vw,46px);margin:0;letter-spacing:-.01em}
+h3{margin:0 0 6px;font-size:clamp(17px,1.6vw,22px);color:var(--accent)}
+p,li{font-size:clamp(15px,1.5vw,21px);line-height:1.5;color:var(--text)}
+.muted{color:var(--muted)}
+.kicker{font-family:var(--mono);color:var(--accent);letter-spacing:.2em;text-transform:uppercase;font-size:clamp(11px,1vw,14px)}
+.grad{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.card p,.card li{font-size:clamp(14px,1.25vw,18px)}
+.card ul{margin:6px 0 0;padding-left:20px}
+table{border-collapse:collapse;width:100%;font-size:clamp(12px,1.15vw,17px)}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--accent);font-weight:500}
+td code,th code,code{font-family:var(--mono)}
+.mono{font-family:var(--mono)}
+.pill{display:inline-block;font-family:var(--mono);font-size:.8em;padding:2px 9px;border-radius:999px;border:1px solid var(--line);background:var(--bg2)}
+.tag-op{color:var(--op)}.tag-arg{color:var(--arg)}
+.nav{position:fixed;z-index:5;left:0;right:0;bottom:0;display:flex;align-items:center;gap:12px;padding:12px 18px;background:linear-gradient(0deg,rgba(11,16,32,.95),rgba(11,16,32,0))}
+.nav button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font:inherit;cursor:pointer}
+.nav button:hover{border-color:var(--accent)}
+.bar{flex:1;height:4px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .5s}
+.count{font-family:var(--mono);color:var(--muted);font-size:13px;min-width:54px;text-align:right}
+
+/* portada */
+.title-chip{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.chip{border:1px solid var(--line);background:rgba(22,33,63,.7);border-radius:12px;padding:10px 14px}
+.chip b{display:block;font-size:12px;color:var(--muted);font-weight:400;letter-spacing:.1em;text-transform:uppercase}
+.cpu-ico{width:min(220px,40vw);margin-left:auto}
+
+/* bits */
+.bits{display:flex;gap:6px;flex-wrap:wrap}
+.bit{width:clamp(40px,6vw,74px);height:clamp(52px,8vw,92px);border-radius:12px;display:grid;place-items:center;font-family:var(--mono);font-size:clamp(22px,3.4vw,44px);font-weight:700;border:2px solid var(--line);background:var(--bg2);position:relative}
+.bit small{position:absolute;top:4px;font-size:11px;color:var(--muted);font-weight:400}
+.bit.op{border-color:var(--op);color:var(--op);box-shadow:0 0 22px rgba(244,114,182,.25)}
+.bit.arg{border-color:var(--arg);color:var(--arg);box-shadow:0 0 22px rgba(56,225,255,.2)}
+.slide.active .bit{animation:flip .7s both}
+.slide.active .bit:nth-child(2){animation-delay:.08s}.slide.active .bit:nth-child(3){animation-delay:.16s}.slide.active .bit:nth-child(4){animation-delay:.24s}
+.slide.active .bit:nth-child(5){animation-delay:.32s}.slide.active .bit:nth-child(6){animation-delay:.4s}.slide.active .bit:nth-child(7){animation-delay:.48s}.slide.active .bit:nth-child(8){animation-delay:.56s}
+@keyframes flip{from{transform:rotateX(90deg);opacity:0}to{transform:none;opacity:1}}
+.encoder{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.encoder select,.encoder input{background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;font-family:var(--mono)}
+.big-hex{font-family:var(--mono);font-size:clamp(28px,4vw,52px);color:var(--warn)}
+
+/* datapath svg */
+svg.dp{width:100%;height:auto;max-height:50vh}
+.blk rect{fill:var(--bg2);stroke:var(--line);stroke-width:2;rx:10;transition:all .3s}
+.blk text{fill:var(--text);font-family:var(--sans);font-size:15px;text-anchor:middle;dominant-baseline:middle}
+.blk .val{font-family:var(--mono);fill:var(--accent);font-size:14px}
+.blk.on rect{stroke:var(--accent);fill:#0e2a44;filter:drop-shadow(0 0 10px rgba(56,225,255,.6))}
+.wire{stroke:var(--line);stroke-width:3;fill:none;transition:stroke .3s}
+.wire.on{stroke:var(--accent);stroke-dasharray:8 6;animation:flow .6s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-14}}
+.ctl{stroke:#5b4b8a;stroke-width:2;stroke-dasharray:4 4;fill:none}
+.ctl.on{stroke:var(--accent2);animation:flow .6s linear infinite}
+
+/* emulador */
+.emu{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start}
+.regs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.reg{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;text-align:center}
+.reg b{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.reg span{font-family:var(--mono);font-size:clamp(16px,1.8vw,24px)}
+.reg.flash{animation:fl .5s}
+@keyframes fl{0%{background:#164e63}100%{background:var(--bg2)}}
+.mem{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;font-family:var(--mono);font-size:clamp(10px,.95vw,13px)}
+.cell{background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:4px 2px;text-align:center;line-height:1.2}
+.cell i{display:block;font-style:normal;color:var(--muted);font-size:.8em}
+.cell.pc{border-color:var(--warn);box-shadow:0 0 0 1px var(--warn) inset}
+.cell.addr{border-color:var(--accent);background:#0e2a44}
+.cell.wr{animation:fl .6s}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.controls button,.controls select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;cursor:pointer}
+.controls button.primary{background:linear-gradient(90deg,#0891b2,#7c3aed);border:0}
+.states{display:flex;gap:6px}
+.st{font-family:var(--mono);padding:6px 10px;border-radius:8px;border:1px solid var(--line);color:var(--muted)}
+.st.on{color:#0b1020;background:var(--accent);border-color:var(--accent)}
+.sig{display:flex;flex-wrap:wrap;gap:6px}
+.sig span{font-family:var(--mono);font-size:12px;padding:3px 8px;border-radius:6px;border:1px solid var(--line);color:var(--muted)}
+.sig span.on{color:#0b1020;background:var(--accent2);border-color:var(--accent2)}
+.log{font-family:var(--mono);font-size:13px;color:var(--muted);min-height:2.6em}
+.done{color:var(--ok)}
+
+.timeline{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;counter-reset:n}
+.timeline .card{position:relative;padding-top:34px}
+.timeline .card::before{counter-increment:n;content:counter(n);position:absolute;top:-14px;left:16px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0b1020;font-weight:700}
+.check li{list-style:none;padding-left:0}
+.check li::before{content:"✔ ";color:var(--ok)}
+.warnl li::before{content:"⚠ ";color:var(--warn)}
+.warnl li{list-style:none}
+.state-anim{display:flex;gap:12px;align-items:stretch;flex-wrap:wrap}
+.state-anim .card{flex:1;min-width:200px;transition:all .4s}
+.state-anim .card.lit{border-color:var(--accent);box-shadow:0 0 26px rgba(56,225,255,.35);transform:translateY(-6px)}
+@media (max-width:900px){
+  .grid2,.grid3,.emu{grid-template-columns:1fr}
+  .timeline{grid-template-columns:1fr 1fr}
+  .regs{grid-template-columns:repeat(2,1fr)}
+  .cpu-ico{display:none}
+  body{overflow:auto}
+}
+</style>
+</head>
+<body>
+<canvas id="bgfx"></canvas>
+<main class="deck" id="deck">
+
+<!-- 1 PORTADA -->
+<section class="slide">
+  <div class="kicker">Organización de Computadores · Proyecto final</div>
+  <div style="display:flex;align-items:center;gap:24px">
+    <h1>Un procesador de <span class="grad">8 bits</span><br>construido compuerta por compuerta</h1>
+    <svg class="cpu-ico" viewBox="0 0 200 200" aria-hidden="true">
+      <defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#38e1ff"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs>
+      <rect x="45" y="45" width="110" height="110" rx="14" fill="#121a33" stroke="url(#g1)" stroke-width="4"/>
+      <text x="100" y="108" text-anchor="middle" fill="#e8ecff" font-family="JetBrains Mono" font-size="26" font-weight="700">CPU</text>
+      <g stroke="url(#g1)" stroke-width="4" stroke-linecap="round">
+        <path d="M70 45V20M100 45V20M130 45V20M70 155v25M100 155v25M130 155v25M45 70H20M45 100H20M45 130H20M155 70h25M155 100h25M155 130h25"><animate attributeName="stroke-dasharray" values="0 30;30 0;0 30" dur="2.4s" repeatCount="indefinite"/></path>
+      </g>
+    </svg>
+  </div>
+  <p class="muted">Diseño propio del conjunto de instrucciones, implementación en <b>CircuitVerse</b> y ciclo <b>Fetch → Decode → Execute</b> visible paso a paso.</p>
+  <div class="title-chip">
+    <div class="chip"><b>Integrantes</b>Jhonnatan Alcivar · Alexis Camargo</div>
+    <div class="chip"><b>Docente</b>Ricardo Flores</div>
+    <div class="chip"><b>Herramienta</b>CircuitVerse</div>
+  </div>
+</section>
+
+<!-- 2 CONTEXTO -->
+<section class="slide">
+  <div class="kicker">01 · Contexto</div>
+  <h2>¿Por qué construir un procesador?</h2>
+  <div class="grid2">
+    <div class="card"><h3>El problema</h3><p>En clase vimos memoria, registros, ALU, control y el ciclo de instrucción <b>por separado</b>. Lo difícil es ver <b>cómo se conectan</b>: cómo un byte guardado en memoria termina convertido en señales que mueven datos.</p></div>
+    <div class="card"><h3>Nuestro objetivo</h3><ul>
+      <li>Diseñar un conjunto de <b>8 instrucciones</b> propio.</li>
+      <li>Construir el procesador completo en CircuitVerse.</li>
+      <li>Ejecutar un programa real y <b>verificar</b> el resultado.</li></ul></div>
+  </div>
+  <div class="card"><p class="muted" style="margin:0">Temas del curso que integra: formato de instrucción · modos de direccionamiento · arquitectura Von Neumann · ALU y complemento a 2 · banderas · unidad de control · ciclo Fetch-Decode-Execute · RISC vs CISC.</p></div>
+</section>
+
+<!-- 3 METODOLOGÍA -->
+<section class="slide">
+  <div class="kicker">02 · Metodología</div>
+  <h2>De la idea al circuito, en 5 fases</h2>
+  <div class="timeline">
+    <div class="card"><h3>Diseño</h3><p>Formato 3+5 bits, 8 instrucciones y sus modos.</p></div>
+    <div class="card"><h3>Bloques</h3><p>PC, memoria, IR, ALU y ACC como bloques independientes.</p></div>
+    <div class="card"><h3>Control</h3><p>Máquina de 3 estados + decodificador 3→8.</p></div>
+    <div class="card"><h3>Pruebas</h3><p>Cada instrucción y luego el programa completo.</p></div>
+    <div class="card"><h3>Documentar</h3><p>Evidencias, problemas encontrados y conclusiones.</p></div>
+  </div>
+  <div class="card"><p style="margin:0">Cada señal tiene un <b>nombre</b> (túneles de CircuitVerse: <span class="pill">PC</span> <span class="pill">ACC</span> <span class="pill">MemWrite</span> <span class="pill">T2</span>…). Así el circuito se lee como un diagrama de bloques y cada bloque se prueba por separado.</p></div>
+</section>
+
+<!-- 4 FORMATO -->
+<section class="slide">
+  <div class="kicker">03 · Formato de instrucción</div>
+  <h2>Cada instrucción mide exactamente 1 byte</h2>
+  <div class="bits" aria-label="formato de instrucción">
+    <div class="bit op"><small>7</small>0</div><div class="bit op"><small>6</small>1</div><div class="bit op"><small>5</small>1</div>
+    <div class="bit arg"><small>4</small>1</div><div class="bit arg"><small>3</small>1</div><div class="bit arg"><small>2</small>1</div><div class="bit arg"><small>1</small>0</div><div class="bit arg"><small>0</small>1</div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h3><span class="tag-op">Opcode · 3 bits</span></h3><p>2³ = <b>8 instrucciones</b>. No sobran bits para un campo de modo, así que <b>cada opcode fija su modo</b> (como MVI en el 8085 siempre es inmediato).</p></div>
+    <div class="card"><h3><span class="tag-arg">Operando · 5 bits</span></h3><p>Dirección (2⁵ = <b>32 celdas</b> de memoria), valor inmediato (0–31) o desplazamiento en complemento a 2 (−16 a +15).</p></div>
+  </div>
+  <div class="card encoder">
+    <span>Pruébalo:</span>
+    <select id="encOp"></select>
+    <input id="encArg" type="number" value="29" min="-16" max="31" style="width:90px">
+    <span class="mono muted" id="encBin">011 11101</span>
+    <span>=</span><span class="big-hex" id="encHex">7D</span>
+  </div>
+</section>
+
+<!-- 5 ISA -->
+<section class="slide">
+  <div class="kicker">04 · Conjunto de instrucciones</div>
+  <h2>8 instrucciones, 4 modos de direccionamiento</h2>
+  <div class="card" style="overflow-x:auto">
+  <table>
+    <tr><th>Opcode</th><th>Instrucción</th><th>Modo</th><th>Qué hace</th><th>Ejemplo</th></tr>
+    <tr><td class="mono tag-op">000</td><td><b>LOADI k</b></td><td>Inmediato</td><td class="mono">ACC ← k</td><td class="mono">LOADI 5 = 05</td></tr>
+    <tr><td class="mono tag-op">001</td><td><b>LOAD d</b></td><td>Directo</td><td class="mono">ACC ← M[d]</td><td class="mono">LOAD 30 = 3E</td></tr>
+    <tr><td class="mono tag-op">010</td><td><b>STORE d</b></td><td>Directo</td><td class="mono">M[d] ← ACC</td><td class="mono">STORE 29 = 5D</td></tr>
+    <tr><td class="mono tag-op">011</td><td><b>ADD d</b></td><td>Directo</td><td class="mono">ACC ← ACC + M[d]</td><td class="mono">ADD 29 = 7D</td></tr>
+    <tr><td class="mono tag-op">100</td><td><b>SUB d</b></td><td>Directo</td><td class="mono">ACC ← ACC − M[d]</td><td class="mono">SUB 31 = 9F</td></tr>
+    <tr><td class="mono tag-op">101</td><td><b>JMP d</b></td><td>Directo</td><td class="mono">PC ← d</td><td class="mono">JMP 4 = A4</td></tr>
+    <tr><td class="mono tag-op">110</td><td><b>JZ off</b></td><td>Relativo</td><td class="mono">si Z=1: PC ← PC + off</td><td class="mono">JZ +1 = C1</td></tr>
+    <tr><td class="mono tag-op">111</td><td><b>HALT</b></td><td>Implícito</td><td class="mono">detiene el reloj</td><td class="mono">HALT = E0</td></tr>
+  </table></div>
+  <p class="muted">Quedaron fuera registro directo, registro indirecto e indexado: con un solo registro de trabajo (ACC) no hay registros que elegir.</p>
+</section>
+
+<!-- 6 ARQUITECTURA -->
+<section class="slide">
+  <div class="kicker">05 · Arquitectura</div>
+  <h2>Camino de datos (Von Neumann, máquina de acumulador)</h2>
+  <div class="card" style="padding:10px">
+    <svg class="dp" id="dpStatic" viewBox="0 0 980 420"></svg>
+  </div>
+  <p class="muted">Programa y datos comparten la misma memoria de 32 × 8. El <b>MUX DIR</b> decide si la memoria se lee con el PC (buscar la instrucción) o con el operando del IR (leer o escribir un dato).</p>
+</section>
+
+<!-- 7 CONTROL -->
+<section class="slide">
+  <div class="kicker">06 · Unidad de control</div>
+  <h2>Una máquina de 3 estados gobierna todo</h2>
+  <div class="state-anim" id="stateAnim">
+    <div class="card"><h3>T0 · FETCH</h3><p class="mono">IR ← M[PC]<br>PC ← PC + 1</p></div>
+    <div class="card"><h3>T1 · DECODE</h3><p>El decodificador 3→8 convierte el opcode en una línea activa (LOADI…HALT).</p></div>
+    <div class="card"><h3>T2 · EXECUTE</h3><p>Se encienden las señales de la instrucción y se escribe el resultado en el siguiente flanco.</p></div>
+  </div>
+  <div class="card" style="overflow-x:auto">
+  <table class="mono">
+    <tr><th>Señal (T2)</th><th>LOADI</th><th>LOAD</th><th>STORE</th><th>ADD</th><th>SUB</th><th>JMP</th><th>JZ</th><th>HALT</th></tr>
+    <tr><td>AccWrite</td><td>1</td><td>1</td><td>0</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
+    <tr><td>Fuente ACC</td><td>IMM</td><td>MEM</td><td>–</td><td>ALU</td><td>ALU</td><td>–</td><td>–</td><td>–</td></tr>
+    <tr><td>Sub</td><td>–</td><td>–</td><td>–</td><td>0</td><td>1</td><td>–</td><td>–</td><td>–</td></tr>
+    <tr><td>MemWrite</td><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+    <tr><td>PCWrite</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td><b style="color:var(--warn)">Z</b></td><td>0</td></tr>
+    <tr><td>Halt</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td></tr>
+  </table></div>
+  <p class="muted">Ejemplos de la lógica real: <span class="mono">AccWrite = T2·(LOADI+LOAD+ADD+SUB)</span> · <span class="mono">PCWrite = T0 + T2·JMP + T2·JZ·Z</span> · <span class="mono">MemWrite = T2·STORE·¬CLK</span></p>
+</section>
+
+<!-- 8 ALU -->
+<section class="slide">
+  <div class="kicker">07 · ALU</div>
+  <h2>Un solo sumador para sumar <span class="grad">y</span> restar</h2>
+  <div class="grid2">
+    <div class="card"><h3>Complemento a 2</h3>
+      <p class="mono" style="font-size:clamp(16px,2vw,26px)">A − B = A + (¬B) + 1</p>
+      <p>Con <span class="pill">Sub = 1</span> un multiplexor elige <b>¬MEM</b> y el acarreo de entrada vale 1. Con <span class="pill">Sub = 0</span> pasa MEM tal cual y suma normal.</p></div>
+    <div class="card"><h3>Bandera Z</h3>
+      <p>Una compuerta <b>NOR de 8 entradas</b> sobre el acumulador:</p>
+      <p class="mono">Z = 1 ⇔ ACC = 0000 0000</p>
+      <p class="muted">JZ la consulta para decidir si salta.</p></div>
+  </div>
+  <div class="card encoder">
+    <span>Calculadora ALU:</span>
+    <input id="aluA" type="number" value="5" min="0" max="255" style="width:80px">
+    <select id="aluOp"><option value="add">+</option><option value="sub">−</option></select>
+    <input id="aluB" type="number" value="3" min="0" max="255" style="width:80px">
+    <span>=</span><span class="big-hex" id="aluR">08</span><span class="mono muted" id="aluBin"></span>
+  </div>
+</section>
+
+<!-- 9 PROGRAMA -->
+<section class="slide">
+  <div class="kicker">08 · Programa de demostración</div>
+  <h2>Suma 5 + 4 + 3 + 2 + 1 usando las 8 instrucciones</h2>
+  <div class="grid2">
+    <div class="card" style="overflow-x:auto"><table class="mono" style="font-size:clamp(11px,1.05vw,15px)">
+      <tr><th>Dir</th><th>Hex</th><th>Ensamblador</th><th>Comentario</th></tr>
+      <tr><td>00</td><td>05</td><td>LOADI 5</td><td>ACC = 5</td></tr>
+      <tr><td>01</td><td>5D</td><td>STORE 29</td><td>N = 5</td></tr>
+      <tr><td>02</td><td>00</td><td>LOADI 0</td><td></td></tr>
+      <tr><td>03</td><td>5E</td><td>STORE 30</td><td>SUM = 0</td></tr>
+      <tr><td>04</td><td>3E</td><td>LOAD 30</td><td>← bucle</td></tr>
+      <tr><td>05</td><td>7D</td><td>ADD 29</td><td>SUM + N</td></tr>
+      <tr><td>06</td><td>5E</td><td>STORE 30</td><td></td></tr>
+      <tr><td>07</td><td>3D</td><td>LOAD 29</td><td></td></tr>
+      <tr><td>08</td><td>9F</td><td>SUB 31</td><td>N − 1</td></tr>
+      <tr><td>09</td><td>5D</td><td>STORE 29</td><td></td></tr>
+      <tr><td>0A</td><td>C1</td><td>JZ +1</td><td>¿N = 0? → 0C</td></tr>
+      <tr><td>0B</td><td>A4</td><td>JMP 4</td><td>repetir</td></tr>
+      <tr><td>0C</td><td>3E</td><td>LOAD 30</td><td>mostrar SUM</td></tr>
+      <tr><td>0D</td><td>E0</td><td>HALT</td><td></td></tr>
+      <tr><td>1F</td><td>01</td><td>(dato)</td><td>constante 1</td></tr>
+    </table></div>
+    <div class="card"><h3>Resultado esperado</h3>
+      <ul class="check"><li><b>ACC = 0Fh</b> (15)</li><li>M[30] (SUM) = 0Fh</li><li>M[29] (N) = 00h</li><li>PC = 0Eh, procesador detenido</li></ul>
+      <h3 style="margin-top:14px">Traza del bucle</h3>
+      <table class="mono"><tr><th>Vuelta</th><th>SUM</th><th>N</th><th>JZ</th></tr>
+        <tr><td>1</td><td>5</td><td>4</td><td>no</td></tr><tr><td>2</td><td>9</td><td>3</td><td>no</td></tr>
+        <tr><td>3</td><td>12</td><td>2</td><td>no</td></tr><tr><td>4</td><td>14</td><td>1</td><td>no</td></tr>
+        <tr><td>5</td><td>15</td><td>0</td><td style="color:var(--ok)">salta</td></tr></table>
+    </div>
+  </div>
+</section>
+
+<!-- 10 SIMULADOR -->
+<section class="slide" id="simSlide">
+  <div class="kicker">09 · Demostración</div>
+  <h2>El procesador en acción</h2>
+  <div class="emu">
+    <div class="card" style="padding:10px">
+      <svg class="dp" id="dpLive" viewBox="0 0 980 420"></svg>
+      <div class="log" id="emuLog">Presiona “Paso” para avanzar un estado del reloj.</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="controls">
+        <select id="progSel"></select>
+        <button class="primary" id="bStep">Paso ▸</button>
+        <button id="bRun">Ejecutar ▶</button>
+        <button id="bReset">Reset ↺</button>
+      </div>
+      <div class="states"><span class="st" id="sT0">T0 FETCH</span><span class="st" id="sT1">T1 DECODE</span><span class="st" id="sT2">T2 EXECUTE</span></div>
+      <div class="regs">
+        <div class="reg" id="rPC"><b>PC</b><span>00</span></div>
+        <div class="reg" id="rIR"><b>IR</b><span>00</span></div>
+        <div class="reg" id="rACC"><b>ACC</b><span>00</span></div>
+        <div class="reg" id="rZ"><b>Z</b><span>1</span></div>
+      </div>
+      <div class="sig" id="sigs"></div>
+      <div class="mem" id="mem"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 PRUEBAS -->
+<section class="slide">
+  <div class="kicker">10 · Pruebas y resultados</div>
+  <h2>¿Cómo sabemos que funciona?</h2>
+  <div class="grid3">
+    <div class="card"><h3>Por bloque</h3><ul class="check">
+      <li>ALU: 5+3 = 08 · 5−3 = 02 · 3−5 = FE</li><li>Z: ACC=0 → 1 · ACC≠0 → 0</li><li>Decodificador: una sola línea activa por opcode</li><li>Contador de estados: 0→1→2→0</li></ul></div>
+    <div class="card"><h3>Por instrucción</h3><ul class="check">
+      <li>LOADI, LOAD, STORE</li><li>ADD y SUB</li><li>JMP (salto hacia atrás)</li><li>JZ tomado y no tomado</li><li>HALT congela el reloj</li></ul></div>
+    <div class="card"><h3>Programa completo</h3>
+      <p>Resultado esperado vs. obtenido en CircuitVerse:</p>
+      <table class="mono"><tr><th></th><th>Esperado</th><th>Obtenido</th></tr>
+        <tr><td>ACC</td><td>0F</td><td style="color:var(--ok)">0F ✔</td></tr>
+        <tr><td>M[30]</td><td>0F</td><td style="color:var(--ok)">0F ✔</td></tr>
+        <tr><td>M[29]</td><td>00</td><td style="color:var(--ok)">00 ✔</td></tr>
+        <tr><td>PC</td><td>0E</td><td style="color:var(--ok)">0E ✔</td></tr></table></div>
+  </div>
+  <p class="muted">El archivo <span class="mono">Procesador8bits.cv</span> se exportó, se volvió a importar en una sesión limpia y repitió el mismo resultado: el proyecto es <b>reproducible</b>.</p>
+</section>
+
+<!-- 12 CASOS ANORMALES -->
+<section class="slide">
+  <div class="kicker">11 · Situaciones anormales</div>
+  <h2>Lo que puede salir mal (y por qué)</h2>
+  <div class="grid2">
+    <div class="card"><ul class="warnl">
+      <li><b>Desbordamiento:</b> 200 + 100 da 44 (2Ch). El sumador es de 8 bits y no hay bandera de acarreo.</li>
+      <li><b>Resta negativa:</b> 3 − 5 = FEh. Es −2 en complemento a 2, pero sin bandera de signo el programa no lo distingue de 254.</li>
+      <li><b>Programa que se sobrescribe:</b> por ser Von Neumann, <span class="mono">STORE 4</span> destruiría la instrucción del bucle.</li></ul></div>
+    <div class="card"><ul class="warnl">
+      <li><b>Sin HALT:</b> el PC sigue y ejecuta los datos como si fueran instrucciones.</li>
+      <li><b>LOADI &gt; 31:</b> imposible en 5 bits; hay que guardar el valor en memoria y usar LOAD.</li>
+      <li><b>Saltos lejanos:</b> JZ solo alcanza −16…+15; para más lejos se combina con JMP.</li>
+      <li><b>Memoria:</b> programa + datos deben caber en 32 bytes.</li></ul></div>
+  </div>
+</section>
+
+<!-- 13 PROBLEMAS E INVESTIGACIÓN -->
+<section class="slide">
+  <div class="kicker">12 · Problemas encontrados</div>
+  <h2>Lo que tuvimos que investigar</h2>
+  <div class="grid3">
+    <div class="card"><h3>“Contention Error”</h3><p>Usamos divisores de bits (splitters) al revés para juntar señales. CircuitVerse los trata como <b>bidireccionales</b>: dos salidas peleaban por el mismo cable y el simulador detenía el reloj.</p><p class="muted">Solución: multiplexores en cascada y una máscara AND <span class="mono">00011111</span> para el inmediato.</p></div>
+    <div class="card"><h3>Al reabrir el archivo</h3><p>Algunos cables pasaban por encima de otros pines. Al importar, CircuitVerse los <b>fusionaba</b> y conectaba salidas del decodificador entre sí.</p><p class="muted">Solución: reubicar etiquetas y verificar que ningún cable cruce un nodo ajeno.</p></div>
+    <div class="card"><h3>Escribir en memoria</h3><p>La RAM escribe por <b>nivel</b>, no por flanco. Un pulso residual al cambiar de estado podía escribir en la dirección equivocada.</p><p class="muted">Solución: <span class="mono">MemWrite = T2·STORE·¬CLK</span> (solo en la segunda mitad del ciclo).</p></div>
+  </div>
+</section>
+
+<!-- 14 CONCLUSIONES -->
+<section class="slide">
+  <div class="kicker">13 · Conclusiones</div>
+  <h2>Lo que aprendimos</h2>
+  <div class="grid2">
+    <div class="card"><h3>Conclusiones</h3><ul>
+      <li>Con solo 8 instrucciones (cargar, guardar, sumar, restar y dos saltos) ya se pueden escribir <b>bucles</b> reales.</li>
+      <li>La longitud fija de 1 byte simplifica el hardware: el PC siempre avanza +1, como en RISC.</li>
+      <li>El formato es un <b>compromiso</b>: más bits de opcode significan menos memoria direccionable.</li>
+      <li>La unidad de control es el corazón: el mismo hardware hace cosas distintas según las señales.</li></ul></div>
+    <div class="card"><h3>Recomendaciones / trabajo futuro</h3><ul>
+      <li>Instrucciones de 16 bits: más memoria y más opcodes.</li>
+      <li>Banderas de acarreo y signo (como CY y S del 8085).</li>
+      <li>Un segundo registro y AND/OR en la ALU.</li>
+      <li>Probar cada bloque aislado antes de integrar: ahorra horas de depuración.</li></ul></div>
+  </div>
+</section>
+
+<!-- 15 GRACIAS -->
+<section class="slide" style="align-items:center;text-align:center">
+  <div class="kicker">Gracias</div>
+  <h1>¿Preguntas?</h1>
+  <p class="muted">El circuito completo está en <span class="mono">Procesador8bits.cv</span>. Ábrelo en CircuitVerse → Project → Import File.</p>
+  <div class="title-chip" style="justify-content:center"><div class="chip">Jhonnatan Alcivar</div><div class="chip">Alexis Camargo</div></div>
+</section>
+
+</main>
+<nav class="nav">
+  <button id="prev" aria-label="Anterior">←</button>
+  <div class="bar"><i id="prog"></i></div>
+  <span class="count" id="count">1/15</span>
+  <button id="next" aria-label="Siguiente">→</button>
+</nav>
+
+<script>
+// ---------- Navegación ----------
+const slides=[...document.querySelectorAll('.slide')];
+let cur=0;
+function go(n){
+  n=Math.max(0,Math.min(slides.length-1,n));
+  slides.forEach((s,i)=>{s.classList.toggle('active',i===n);s.classList.toggle('prev',i<n);});
+  cur=n;
+  document.getElementById('prog').style.width=((n+1)/slides.length*100)+'%';
+  document.getElementById('count').textContent=(n+1)+'/'+slides.length;
+  try{history.replaceState(null,'','#'+(n+1))}catch(e){}
+  if(slides[n].querySelector('#stateAnim')) startStateAnim(); else stopStateAnim();
+}
+document.getElementById('prev').onclick=()=>go(cur-1);
+document.getElementById('next').onclick=()=>go(cur+1);
+document.addEventListener('keydown',e=>{
+  if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+  if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();go(cur+1)}
+  if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(cur-1)}
+});
+let tx=null;
+document.addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});
+document.addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>60)go(cur+(dx<0?1:-1));tx=null});
+
+// ---------- Fondo animado (bits que caen) ----------
+(function(){
+  const c=document.getElementById('bgfx'),x=c.getContext('2d');let cols=[],w,h;
+  function rs(){w=c.width=innerWidth;h=c.height=innerHeight;cols=Array.from({length:Math.ceil(w/22)},()=>Math.random()*h)}
+  rs();addEventListener('resize',rs);
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function f(){x.fillStyle='rgba(11,16,32,.12)';x.fillRect(0,0,w,h);x.font='14px JetBrains Mono';
+    cols.forEach((y,i)=>{x.fillStyle=i%3?'rgba(56,225,255,.35)':'rgba(167,139,250,.35)';x.fillText(Math.random()<.5?'0':'1',i*22,y);cols[i]=y>h+Math.random()*1e4?0:y+14});
+    if(!reduce) setTimeout(()=>requestAnimationFrame(f),70)}
+  f();
+})();
+
+// ---------- Codificador ----------
+const OPS=['LOADI','LOAD','STORE','ADD','SUB','JMP','JZ','HALT'];
+const hex2=v=>v.toString(16).toUpperCase().padStart(2,'0');
+const bin=(v,n)=>v.toString(2).padStart(n,'0');
+(function(){
+  const s=document.getElementById('encOp');OPS.forEach((o,i)=>s.add(new Option(o,i)));s.value=3;
+  const a=document.getElementById('encArg');
+  function upd(){const op=+s.value;let v=parseInt(a.value||0,10);if(op===7)v=0;const arg=((v%32)+32)%32;const byte=(op<<5)|arg;
+    document.getElementById('encBin').textContent=bin(op,3)+' '+bin(arg,5);document.getElementById('encHex').textContent=hex2(byte);}
+  s.onchange=upd;a.oninput=upd;upd();
+})();
+// ---------- Calculadora ALU ----------
+(function(){
+  const A=document.getElementById('aluA'),B=document.getElementById('aluB'),O=document.getElementById('aluOp');
+  function upd(){const a=(+A.value)&255,b=(+B.value)&255;const sub=O.value==='sub';const r=(a+(sub?(~b&255):b)+(sub?1:0))&255;
+    document.getElementById('aluR').textContent=hex2(r);document.getElementById('aluBin').textContent='= '+bin(r,8)+' = '+r+(r>127?' (con signo: '+(r-256)+')':'');}
+  A.oninput=B.oninput=O.onchange=upd;upd();
+})();
+
+// ---------- Animación de estados (diapositiva de control) ----------
+let saTimer=null;
+function startStateAnim(){stopStateAnim();const cards=[...document.querySelectorAll('#stateAnim .card')];let i=0;
+  const tick=()=>{cards.forEach((c,j)=>c.classList.toggle('lit',j===i));i=(i+1)%3};tick();saTimer=setInterval(tick,1300)}
+function stopStateAnim(){if(saTimer)clearInterval(saTimer);saTimer=null}
+
+// ---------- Diagrama del camino de datos ----------
+const BLOCKS={
+  PC:[40,40,110,60,'PC'], ADDMUX:[200,40,110,60,'MUX DIR'], MEM:[360,30,150,140,'MEMORIA 32×8'],
+  IR:[570,40,110,60,'IR'], CTRL:[570,170,150,80,'CONTROL'], ACCMUX:[580,320,120,60,'MUX ACC'],
+  ALU:[760,190,110,70,'ALU'], ACC:[760,320,110,60,'ACC'], Z:[900,320,60,60,'Z']
+};
+const WIRES={
+  pc_addr:'M150 70 H200', addr_mem:'M310 70 H360', mem_ir:'M510 70 H570', ir_ctrl:'M625 100 V170',
+  mem_alu:'M510 130 H730 V215 H760', mem_accmux:'M510 150 H540 V340 H580', ir_accmux:'M680 70 H700 V125 H545 V360 H580',
+  alu_accmux:'M815 260 V290 H640 V320', accmux_acc:'M700 350 H760', acc_alu:'M815 320 V300 H880 V240 H870',
+  acc_mem:'M790 380 V405 H435 V170', acc_z:'M870 350 H900', ir_pc:'M680 55 H700 V18 H95 V40', ir_addr:'M600 40 V8 H255 V40',
+  pc_loop:'M95 100 V130 H20 V70 H40'
+};
+const CTLS={ c_acc:'M720 230 H740 V350 H760', c_mem:'M570 230 H435 V170', c_pc:'M570 220 H95 V100', c_z:'M930 320 V215 H720'};
+function drawDP(svg){
+  let s='<defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5b6ea8"/></marker></defs>';
+  for(const[k,d]of Object.entries(WIRES)) s+=`<path class="wire" data-w="${k}" d="${d}" marker-end="url(#ar)"/>`;
+  for(const[k,d]of Object.entries(CTLS)) s+=`<path class="ctl" data-w="${k}" d="${d}"/>`;
+  for(const[k,[x,y,w,h,t]]of Object.entries(BLOCKS)) s+=`<g class="blk" data-b="${k}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/><text x="${x+w/2}" y="${y+h/2-(k==='Z'?0:8)}">${t}</text>${k==='Z'?'':`<text class="val" data-v="${k}" x="${x+w/2}" y="${y+h/2+14}"></text>`}</g>`;
+  s+='<text x="20" y="410" fill="#9aa7d6" font-size="13" font-family="Space Grotesk">— datos   - - - señales de control</text>';
+  svg.innerHTML=s;
+}
+drawDP(document.getElementById('dpStatic'));
+drawDP(document.getElementById('dpLive'));
+// animación ambiental en el diagrama estático: recorre el ciclo de una instrucción ADD
+(function(){const svg=document.getElementById('dpStatic');const seq=[
+  {b:['PC','ADDMUX','MEM','IR'],w:['pc_addr','addr_mem','mem_ir','pc_loop']},
+  {b:['IR','CTRL'],w:['ir_ctrl']},
+  {b:['ADDMUX','MEM','ALU','ACCMUX','ACC','CTRL'],w:['ir_addr','addr_mem','mem_alu','acc_alu','alu_accmux','accmux_acc','c_acc']}];
+  let i=0;setInterval(()=>{light(svg,seq[i]);i=(i+1)%seq.length},1500);})();
+function light(svg,{b=[],w=[]}){
+  svg.querySelectorAll('.blk').forEach(g=>g.classList.toggle('on',b.includes(g.dataset.b)));
+  svg.querySelectorAll('.wire,.ctl').forEach(p=>p.classList.toggle('on',w.includes(p.dataset.w)));
+}
+
+// ---------- Emulador ----------
+const PROGRAMS={
+  'Demo: suma 5+4+3+2+1':{code:[0x05,0x5D,0x00,0x5E,0x3E,0x7D,0x5E,0x3D,0x9F,0x5D,0xC1,0xA4,0x3E,0xE0],data:{31:1}},
+  'Prueba: resta negativa (3−5)':{code:[0x03,0x9F,0x5E,0xE0],data:{31:5}},
+  'Prueba: JZ hacia atrás':{code:[0x01,0x9F,0xDE,0xE0],data:{31:1}},
+};
+const M={};
+function emuReset(){
+  const p=PROGRAMS[document.getElementById('progSel').value];
+  M.mem=new Array(32).fill(0);p.code.forEach((v,i)=>M.mem[i]=v);for(const k in p.data)M.mem[k]=p.data[k];
+  M.pc=0;M.ir=0;M.acc=0;M.state=0;M.halted=false;M.addr=null;M.wr=null;M.sig=[];
+  stopRun();render({b:[],w:[]},'Listo. Presiona “Paso” para avanzar un estado del reloj.');
+}
+function dis(b){const op=b>>5,arg=b&31;const o=OPS[op];if(op===7)return o;if(op===6){const off=arg>15?arg-32:arg;return o+' '+(off>=0?'+':'')+off}return o+' '+arg}
+function step(){
+  if(M.halted)return;
+  const op=M.ir>>5,arg=M.ir&31;let act={b:[],w:[]},msg='';M.addr=null;M.wr=null;M.sig=[];
+  if(M.state===0){
+    M.addr=M.pc;M.ir=M.mem[M.pc];const old=M.pc;M.pc=(M.pc+1)&31;
+    act={b:['PC','ADDMUX','MEM','IR'],w:['pc_addr','addr_mem','mem_ir','pc_loop']};M.sig=['IRWrite','PCWrite'];
+    msg=`T0 FETCH · IR ← M[${hex2(old)}] = ${hex2(M.ir)} · PC ← ${hex2(M.pc)}`;
+  }else if(M.state===1){
+    act={b:['IR','CTRL'],w:['ir_ctrl']};
+    msg=`T1 DECODE · opcode ${bin(op,3)} → ${OPS[op]} · instrucción: ${dis(M.ir)}`;
+  }else{
+    const o=OPS[op];
+    if(o==='LOADI'){M.acc=arg;act={b:['IR','ACCMUX','ACC','CTRL'],w:['ir_accmux','accmux_acc','c_acc']};M.sig=['AccWrite','Src=IMM'];msg=`ACC ← ${arg}`}
+    if(o==='LOAD'){M.addr=arg;M.acc=M.mem[arg];act={b:['ADDMUX','MEM','ACCMUX','ACC','CTRL'],w:['ir_addr','addr_mem','mem_accmux','accmux_acc','c_acc']};M.sig=['AccWrite','Src=MEM'];msg=`ACC ← M[${hex2(arg)}] = ${hex2(M.acc)}`}
+    if(o==='STORE'){M.addr=arg;M.mem[arg]=M.acc;M.wr=arg;act={b:['ADDMUX','MEM','ACC','CTRL'],w:['ir_addr','addr_mem','acc_mem','c_mem']};M.sig=['MemWrite'];msg=`M[${hex2(arg)}] ← ACC = ${hex2(M.acc)}`}
+    if(o==='ADD'||o==='SUB'){M.addr=arg;const b=M.mem[arg];const r=o==='ADD'?(M.acc+b)&255:(M.acc+(~b&255)+1)&255;msg=`ACC ← ${hex2(M.acc)} ${o==='ADD'?'+':'−'} ${hex2(b)} = ${hex2(r)}`;M.acc=r;
+      act={b:['ADDMUX','MEM','ALU','ACCMUX','ACC','CTRL'],w:['ir_addr','addr_mem','mem_alu','acc_alu','alu_accmux','accmux_acc','c_acc']};M.sig=['AccWrite','Src=ALU',o==='SUB'?'Sub=1':'Sub=0']}
+    if(o==='JMP'){M.pc=arg;act={b:['IR','PC','CTRL'],w:['ir_pc','c_pc']};M.sig=['PCWrite','PCSrc=ARG'];msg=`PC ← ${hex2(arg)}`}
+    if(o==='JZ'){const z=M.acc===0;const off=arg>15?arg-32:arg;
+      if(z){const t=(M.pc+arg)&31;msg=`Z=1 → salta: PC ← ${hex2(M.pc)} ${off>=0?'+':'−'} ${Math.abs(off)} = ${hex2(t)}`;M.pc=t;M.sig=['PCWrite','PCSrc=PC+off'];act={b:['Z','CTRL','PC'],w:['c_z','c_pc']}}
+      else{msg='Z=0 → no salta, sigue en '+hex2(M.pc);act={b:['Z','CTRL'],w:['c_z']}}}
+    if(o==='HALT'){M.halted=true;act={b:['CTRL'],w:[]};M.sig=['Halt'];msg='HALT · el reloj se detiene ✔'}
+    msg='T2 EXECUTE · '+msg;
+  }
+  M.state=M.halted?2:(M.state+1)%3;
+  render(act,msg,true);
+}
+function render(act,msg,flash){
+  const svg=document.getElementById('dpLive');light(svg,act);
+  const set=(id,v)=>{const e=document.getElementById(id);const sp=e.querySelector('span');if(sp.textContent!==v&&flash){e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash')}sp.textContent=v};
+  set('rPC',hex2(M.pc));set('rIR',hex2(M.ir));set('rACC',hex2(M.acc));set('rZ',M.acc===0?'1':'0');
+  svg.querySelector('[data-v=PC]').textContent=hex2(M.pc);svg.querySelector('[data-v=IR]').textContent=hex2(M.ir)+'  '+dis(M.ir);
+  svg.querySelector('[data-v=ACC]').textContent=hex2(M.acc);svg.querySelector('[data-v=MEM]').textContent=M.addr===null?'':'['+hex2(M.addr)+'] = '+hex2(M.mem[M.addr]);
+  svg.querySelector('[data-v=ADDMUX]').textContent=M.addr===null?'':hex2(M.addr);svg.querySelector('[data-v=CTRL]').textContent=OPS[M.ir>>5];
+  svg.querySelector('[data-v=ALU]').textContent='';svg.querySelector('[data-v=ACCMUX]').textContent='';
+  ['sT0','sT1','sT2'].forEach((id,i)=>document.getElementById(id).classList.toggle('on',!M.halted&&act.b.length&&i===(M.state+2)%3));
+  const all=['IRWrite','PCWrite','AccWrite','MemWrite','Sub=1','Halt'];
+  document.getElementById('sigs').innerHTML=[...new Set([...all,...M.sig])].map(s=>`<span class="${M.sig.includes(s)?'on':''}">${s}</span>`).join('');
+  document.getElementById('mem').innerHTML=M.mem.map((v,i)=>`<div class="cell${i===M.pc?' pc':''}${i===M.addr?' addr':''}${i===M.wr?' wr':''}"><i>${hex2(i)}</i>${hex2(v)}</div>`).join('');
+  const log=document.getElementById('emuLog');log.textContent=msg;log.classList.toggle('done',M.halted);
+}
+let runT=null;
+function stopRun(){if(runT)clearInterval(runT);runT=null;document.getElementById('bRun').textContent='Ejecutar ▶'}
+(function(){
+  const s=document.getElementById('progSel');Object.keys(PROGRAMS).forEach(k=>s.add(new Option(k,k)));
+  s.onchange=emuReset;
+  document.getElementById('bStep').onclick=()=>{stopRun();step()};
+  document.getElementById('bReset').onclick=emuReset;
+  document.getElementById('bRun').onclick=()=>{if(runT){stopRun();return}document.getElementById('bRun').textContent='Pausa ❚❚';runT=setInterval(()=>{step();if(M.halted)stopRun()},450)};
+  emuReset();
+})();
+
+go(Math.max(0,(parseInt(location.hash.slice(1),10)||1)-1));
+</script>
+</body>
+</html>
